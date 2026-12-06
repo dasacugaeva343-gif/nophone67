@@ -1,0 +1,605 @@
+﻿<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Оффлайн — миссии без телефона</title>
+  <!-- Подключаем библиотеку для конфетти -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  
+  <style>
+    :root {
+      --bg: #0a0a12;
+      --card: #15151f;
+      --text: #f5f5f7;
+      --muted: #8b8ba0;
+      --line: #2a2a3a;
+      --grad: linear-gradient(135deg, #a855f7, #ec4899, #3b82f6);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1000px; margin: 0 auto; padding: 24px 16px 100px; }
+    
+    h1 {
+      font-size: clamp(32px, 7vw, 56px);
+      margin: 12px 0 10px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      background: var(--grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    
+    .lead { color: var(--muted); margin: 0 0 28px; max-width: 560px; font-size: 16px; line-height: 1.5; }
+    
+    .tabs, .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+    
+    button {
+      border: 1px solid var(--line);
+      background: var(--card);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+      transition: all .15s;
+    }
+    button:hover { border-color: #a855f7; }
+    button.active {
+      background: var(--grad);
+      border-color: transparent;
+      color: #fff;
+      font-weight: 700;
+    }
+    
+    .roulette { margin: 20px 0; }
+    #rouletteBtn {
+      width: 100%;
+      padding: 16px;
+      font-size: 17px;
+      font-weight: 800;
+      background: var(--grad);
+      border: 0;
+      color: #fff;
+      border-radius: 16px;
+      cursor: pointer;
+      letter-spacing: 0.01em;
+      transition: transform 0.1s;
+    }
+    #rouletteBtn:active { transform: scale(0.98); }
+    
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+      gap: 12px;
+    }
+    
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: border-color .2s;
+    }
+    .card:hover { border-color: #a855f7; }
+    .card .top { display: flex; justify-content: space-between; align-items: center; }
+    .card .emoji { font-size: 26px; }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.15);
+      color: #d8b4fe;
+      font-weight: 600;
+    }
+    .card h3 { margin: 0; font-size: 17px; font-weight: 800; letter-spacing: -0.01em; }
+    .card .do { margin: 0; font-size: 13px; line-height: 1.5; color: #d1d1db; }
+    .card .need { font-size: 12px; color: var(--muted); margin-top: auto; }
+    .card .actions { display: flex; gap: 8px; margin-top: 6px; }
+    .card .actions button { flex: 1; padding: 9px; font-size: 13px; border-radius: 12px; }
+    .card.done { opacity: .4; }
+    
+    .counter {
+      margin: 18px 0 10px;
+      color: var(--muted);
+      font-size: 14px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .counter b { color: var(--text); }
+    .empty { color: var(--muted); padding: 40px 0; text-align: center; }
+    
+    /* Модальные окна */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 10, 18, .96);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal.open { display: flex; }
+    
+    .modal-box {
+      max-width: 500px;
+      width: 100%;
+      background: var(--card);border-radius: 24px;
+      padding: 32px 24px 24px;
+      border: 1px solid var(--line);
+      text-align: center;
+      animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    .modal .big-emoji { font-size: 56px; margin-bottom: 10px; line-height: 1; }
+    .modal .time-badge {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(168, 85, 247, 0.15);
+      color: #d8b4fe;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+    .modal h2 {
+      margin: 6px 0 12px;
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .modal p {
+      color: #d1d1db;
+      font-size: 15px;
+      line-height: 1.55;
+      margin: 0 0 12px;
+    }
+    .modal .need { color: var(--muted); font-size: 13px; margin-bottom: 22px; }
+    
+    .modal button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      background: var(--grad);
+      border: 0;
+      color: #fff;
+      border-radius: 14px;
+      cursor: pointer;
+    }
+    .modal .secondary {
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      margin-top: 8px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Оффлайн</h1>
+    <p class="lead">Выбери миссию. Забери её и уйди. Телефон оставь дома. Вернись — отметь.</p>
+
+    <div class="tabs" id="tabs">
+      <button data-tab="study" class="active">📚 Учёба</button>
+      <button data-tab="free">🌿 Свободное</button>
+    </div>
+
+    <div class="filters" id="filters">
+      <button data-filter="all" class="active">Всё</button>
+      <button data-filter="5-10">5–10 мин</button>
+      <button data-filter="15-20">15–20 мин</button>
+      <button data-filter="30">30 мин</button>
+      <button data-filter="60+">60+ мин</button>
+    </div>
+
+    <div class="roulette">
+      <button id="rouletteBtn">🎲 Мне повезёт</button>
+    </div>
+
+    <div class="counter" id="counter"></div>
+    <section class="grid" id="grid"></section>
+  </div>
+
+  <!-- Окно рулетки -->
+  <div class="modal" id="modal">
+    <div class="modal-box">
+      <div class="big-emoji" id="mEmoji">🎲</div>
+      <div class="time-badge" id="mTime"></div>
+      <h2 id="mTitle"></h2>
+      <p id="mDo"></p>
+      <p class="need" id="mNeed"></p>
+      <button id="mGo">Погнали</button>
+      <button class="secondary" id="mReroll">Ещё раз 🎲</button>
+    </div>
+  </div>
+
+  <!-- Окно успеха (Похвала) -->
+  <div class="modal" id="successModal">
+    <div class="modal-box" style="border-color: #a855f7;">
+      <div class="big-emoji" style="font-size: 70px;">🏆</div>
+      <h2 style="background: var(--grad); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Молодец!</h2>
+      <p id="successText" style="font-size: 16px; margin-bottom: 24px;">Так держать! Ты сделал это без телефона.</p>
+      <button id="closeSuccess">Круто</button>
+    </div>
+  </div>
+
+  <script>
+    // Полный список заданий
+    const tasks = [
+      // УЧЁБА
+      { id: 's1', tab: 'study', time: '5-10', emoji: '⚡', title: 'Спидран конспекта',
+        do: '7 минут на память: перескажи последнюю тему соседу, не подглядывая.',
+        need: 'Конспект, сосед' },
+      { id: 's2', tab: 'study', time: '5-10', emoji: '🎯', title: 'Чит-код',
+        do: 'Выпиши 3 вопроса, где тупишь. Это твои чит-коды к экзамену.',
+        need: 'Бумага, ручка' },
+      { id: 's3', tab: 'study', time: '5-10', emoji: '🧠', title: 'Формулы по памяти',
+        do: 'Закрой тетрадь и выпиши 5 формул по теме. Сверь потом.',
+        need: 'Черновик' },
+      { id: 's4', tab: 'study', time: '5-10', emoji: '🔍', title: 'Разбор полёта',
+        do: 'Разбери свою старую ошибку: что сломалось и почему.',
+        need: 'Старая работа' },{ id: 's5', tab: 'study', time: '15-20', emoji: '🗣', title: 'Объясни как мем',
+        do: 'Объясни тему соседу так, будто это мем. Или вслух самому себе.',
+        need: 'Сосед или вслух' },
+      { id: 's6', tab: 'study', time: '15-20', emoji: '🎨', title: 'Скетч-карта',
+        do: 'Нарисуй тему как карту скиллов: главное в центре, связи вокруг, примеры.',
+        need: 'Лист, ручка' },
+      { id: 's7', tab: 'study', time: '15-20', emoji: '✏️', title: '2 задачи на бумаге',
+        do: 'Решай письменно в тетради. Без калькулятора в телефоне.',
+        need: 'Тетрадь' },
+      { id: 's8', tab: 'study', time: '15-20', emoji: '🃏', title: 'Флеш-карточки',
+        do: 'Сделай 10 бумажных карточек «вопрос → ответ» по теме.',
+        need: 'Картон, ручка' },
+      { id: 's9', tab: 'study', time: '30', emoji: '📝', title: 'Тихая сессия',
+        do: '30 минут без скроллинга: конспект от руки с нуля.',
+        need: 'Тетрадь' },
+      { id: 's10', tab: 'study', time: '30', emoji: '👥', title: 'В паре',
+        do: 'Объясните друг другу по одной теме вслух. Телефоны экраном вниз.',
+        need: 'Сосед' },
+      { id: 's11', tab: 'study', time: '30', emoji: '🏃', title: 'Спринт задач',
+        do: '5 задач подряд, проверяя себя после каждой.',
+        need: 'Задачник' },
+      { id: 's12', tab: 'study', time: '30', emoji: '📊', title: 'Мини-презентация',
+        do: 'Нарисуй 4 слайда будущей презентации на листах А4.',
+        need: '4 листа, маркеры' },
+      { id: 's13', tab: 'study', time: '60+', emoji: '🎤', title: 'Репетиция защиты',
+        do: 'Проговори вслух свой ответ на защиту работы целиком.',
+        need: 'Черновик' },
+      { id: 's14', tab: 'study', time: '60+', emoji: '📚', title: 'Библиотека',
+        do: 'Сходи и поработай с книгами по теме.',
+        need: 'Студенческий' },
+      { id: 's15', tab: 'study', time: '60+', emoji: '🗂', title: 'Подготовка к семинару',
+        do: 'План ответа по бумажным источникам. Без интернета.',
+        need: 'Распечатки' },
+
+      // СВОБОДНОЕ
+      { id: 'f1', tab: 'free', time: '5-10', emoji: '⏱', title: 'Спидран комнаты',
+        do: '7 минут. Убери всё, что бесит. Побей свой рекорд.',
+        need: 'Ничего' },
+      { id: 'f2', tab: 'free', time: '5-10', emoji: '🪟', title: 'Стакан воды + окно',
+        do: '5 минут смотреть в окно. Вайб тишины.',
+        need: 'Стакан воды' },
+      { id: 'f3', tab: 'free', time: '5-10', emoji: '💪', title: 'Планка-челлендж',
+        do: 'Сколько секунд продержишься? Запиши рекорд на бумаге.',
+        need: 'Коврик' },
+      { id: 'f4', tab: 'free', time: '5-10', emoji: '🦢', title: 'Оригами-журавлик',
+        do: 'Сложи журавлика по памяти. Не вышло — второй раз.',
+        need: 'Лист А4' },
+      { id: 'f5', tab: 'free', time: '5-10', emoji: '✏️', title: 'Скетч за 5',
+        do: 'Нарисуй предмет перед собой. Любой. Криво — атмосферно.',
+        need: 'Бумага, карандаш' },
+      { id: 'f6', tab: 'free', time: '5-10', emoji: '🏋️', title: '20 приседаний',
+        do: '20 — база. 30 — круто. 50 — легенда.',
+        need: 'Ничего' },
+      { id: 'f7', tab: 'free', time: '5-10', emoji: '🫁', title: 'Дыхание 4-7-8',
+        do: 'Три цикла. И ты снова человек.',
+        need: 'Тишина' },
+      { id: 'f8', tab: 'free', time: '5-10', emoji: '🎧', title: 'Плейлист на бумаге',
+        do: 'Напиши 10 треков под настроение. Просто так.',
+        need: 'Бумага' },
+      { id: 'f9', tab: 'free', time: '5-10', emoji: '💌', title: 'Записка соседу',
+        do: 'Милое сообщение под дверь. Приятно и неожиданно.',
+        need: 'Бумага, ручка' },
+      { id: 'f10', tab: 'free', time: '5-10', emoji: '🌱', title: 'Растения',
+        do: 'Полей и расправь листья. Заодно своё настроение.',
+        need: 'Лейка' },
+      { id: 'f11', tab: 'free', time: '15-20', emoji: '🎨', title: 'Дудл-лист',
+        do: 'Заполни лист маленькими рисунками. Без повторов.',
+        need: 'Лист, ручка' },{ id: 'f12', tab: 'free', time: '15-20', emoji: '📖', title: 'Коллаж из журналов',
+        do: 'Вырежи и наклей вайб. Красиво ≠ аккуратно.',
+        need: 'Журналы, клей' },
+      { id: 'f13', tab: 'free', time: '15-20', emoji: '🚶', title: 'Дэш-прогулка',
+        do: '1 км без маршрута. Заметь 3 вещи, которых раньше не видел.',
+        need: 'Куртка' },
+      { id: 'f14', tab: 'free', time: '15-20', emoji: '🧵', title: 'Браслет дружбы',
+        do: 'Да, они снова в тренде. Сплети один.',
+        need: 'Нитки мулине' },
+      { id: 'f15', tab: 'free', time: '15-20', emoji: '🎩', title: 'Учи фокус',
+        do: 'Карточный фокус. 15 минут — и ты готов.',
+        need: 'Колода карт' },
+      { id: 'f16', tab: 'free', time: '15-20', emoji: '🖼', title: 'Мудборд',
+        do: 'Собери лист с тем, что тебе нравится: цвета, слова, картинки.',
+        need: 'Лист, ножницы' },
+      { id: 'f17', tab: 'free', time: '15-20', emoji: '✍️', title: 'Скетч с натуры',
+        do: 'Сядь и зарисуй место, где ты находишься.',
+        need: 'Скетчбук' },
+      { id: 'f18', tab: 'free', time: '15-20', emoji: '🥤', title: 'Снек своими руками',
+        do: 'Тост, смузи или попкорн. Просто и красиво.',
+        need: 'Продукты' },
+      { id: 'f19', tab: 'free', time: '15-20', emoji: '☕', title: 'Кофе-красиво',
+        do: 'Сделай напиток, чтобы хотелось сфоткать. Выпей в тишине.',
+        need: 'Кофе/чай' },
+      { id: 'f20', tab: 'free', time: '15-20', emoji: '📓', title: 'Дневник-аниме',
+        do: 'Запиши день в стиле главного героя. Как бы он его рассказал?',
+        need: 'Блокнот' },
+      { id: 'f21', tab: 'free', time: '15-20', emoji: '💭', title: 'Один пост в голове',
+        do: 'Придумай идею поста без телефона. Запиши на бумаге.',
+        need: 'Бумага' },
+      { id: 'f22', tab: 'free', time: '30', emoji: '🎨', title: 'Скетч-сессия',
+        do: '30 минут альбома. Любая тема. Без отвлечений.',
+        need: 'Альбом, карандаш' },
+      { id: 'f23', tab: 'free', time: '30', emoji: '👗', title: 'Стиль 90-х',
+        do: 'Собери образ из того, что есть в шкафу. Сфоткаешь потом.',
+        need: 'Шкаф' },
+      { id: 'f24', tab: 'free', time: '30', emoji: '🚴', title: 'Велопрогулка',
+        do: '30 минут по окрестностям в своём темпе.',
+        need: 'Велосипед' },
+      { id: 'f25', tab: 'free', time: '30', emoji: '🛹', title: 'Скейт/ролики',
+        do: 'Если есть — катайся 30 минут. Если нет — дойди до площадки.',
+        need: 'Скейт или ролики' },
+      { id: 'f26', tab: 'free', time: '30', emoji: '🏋️', title: 'Стрит-воркаут',
+        do: 'Турник, брусья, зарядка. Полчаса движения.',
+        need: 'Площадка' },
+      { id: 'f27', tab: 'free', time: '30', emoji: '🎸', title: 'Аккорд',
+        do: 'Гитара, укулеле, пианино — 30 минут на освоение.',
+        need: 'Инструмент' },
+      { id: 'f28', tab: 'free', time: '30', emoji: '💌', title: 'Письмо себе',
+        do: 'От руки, запечатай в конверт. Открой через год.',
+        need: 'Бумага, конверт' },
+      { id: 'f29', tab: 'free', time: '30', emoji: '🏃', title: 'Пробежка 3 км',
+        do: 'В лёгком темпе. Без музыки в ушах.',
+        need: 'Кроссовки' },
+      { id: 'f30', tab: 'free', time: '30', emoji: '🍳', title: 'Готовка по рецепту',
+        do: 'Приготовь что-то новое по рецепту из головы.',
+        need: 'Продукты' },
+      { id: 'f31', tab: 'free', time: '30', emoji: '🌸', title: 'Купи цветы',
+        do: 'Маленькое, но живое. Поставь на стол.',
+        need: 'Немного денег' },
+      { id: 'f32', tab: 'free', time: '60+', emoji: '🎨', title: 'Арт-сессия',
+        do: 'Альбом и час рисования. Полное погружение.',
+        need: 'Альбом' },
+      { id: 'f33', tab: 'free', time: '60+', emoji: '🍳', title: 'Готовка ужина',
+        do: '2 блюда с нуля. Не спеша.',
+        need: 'Продукты' },
+      { id: 'f34', tab: 'free', time: '60+', emoji: '🥾', title: 'Большая прогулка',
+        do: 'Час пешком по новому маршруту. Без наушников.',
+        need: 'Удобная обувь' },{ id: 'f35', tab: 'free', time: '60+', emoji: '🏊', title: 'Тренировка',
+        do: 'Зал, бассейн или велосипед. Полноценно.',
+        need: 'Форма' },
+      { id: 'f36', tab: 'free', time: '60+', emoji: '🎲', title: 'Встреча с друзьями',
+        do: 'Час без телефонов. Настолки, прогулка, кафе.',
+        need: 'Друзья' },
+      { id: 'f37', tab: 'free', time: '60+', emoji: '🎯', title: 'Настольная игра',
+        do: 'Длинная партия с друзьями. Телефоны экраном вниз.',
+        need: 'Друзья, игра' },
+      { id: 'f38', tab: 'free', time: '60+', emoji: '☕', title: 'Свидание с собой',
+        do: 'Кафе, книга, прогулка. Один. В кайф.',
+        need: 'Немного денег' },
+      { id: 'f39', tab: 'free', time: '60+', emoji: '🧑‍🎨', title: 'Мастер-класс',
+        do: 'Керамика, рисование, танцы — что-то новое.',
+        need: 'Запись' },
+      { id: 'f40', tab: 'free', time: '60+', emoji: '🛠', title: 'Сделай руками',
+        do: 'Скворечник, полка, органайзер. Что-то материальное.',
+        need: 'Материалы' }
+    ];
+
+    let currentTab = 'study';
+    let currentFilter = 'all';
+    let rouletteTask = null;
+
+    const grid = document.getElementById('grid');
+    const counter = document.getElementById('counter');
+    const modal = document.getElementById('modal');
+    const mEmoji = document.getElementById('mEmoji');
+    const mTime = document.getElementById('mTime');
+    const mTitle = document.getElementById('mTitle');
+    const mDo = document.getElementById('mDo');
+    const mNeed = document.getElementById('mNeed');
+
+    const todayStr = () => new Date().toISOString().slice(0, 10);
+    const doneKey = () => 'done_' + todayStr();
+
+    function getDone() {
+      try { return JSON.parse(localStorage.getItem(doneKey())) || []; }
+      catch { return []; }
+    }
+
+    function setDone(ids) {
+      localStorage.setItem(doneKey(), JSON.stringify(ids));
+      if (ids.length) {
+        const days = JSON.parse(localStorage.getItem('allDays') || '[]');
+        const t = todayStr();
+        if (!days.includes(t)) {
+          days.push(t);
+          localStorage.setItem('allDays', JSON.stringify(days));
+        }
+      }
+    }
+
+    function getStreak() {
+      const days = JSON.parse(localStorage.getItem('allDays') || '[]');
+      if (!days.includes(todayStr())) return 0;
+      let s = 0;
+      const d = new Date();
+      while (days.includes(d.toISOString().slice(0, 10))) {
+        s++;
+        d.setDate(d.getDate() - 1);
+      }
+      return s;
+    }
+
+    function filteredTasks() {
+      return tasks.filter(t =>
+        t.tab === currentTab &&
+        (currentFilter === 'all' || t.time === currentFilter)
+      );
+    }
+
+    function render() {
+      const done = getDone();
+      const list = filteredTasks();
+      const streak = getStreak();
+
+      counter.innerHTML = `Выполнено сегодня: <b>${done.length}</b>` +
+        (streak > 1 ? ` &nbsp;·&nbsp; 🔥 <b>${streak}</b> дней подряд` : '');
+
+      if (!list.length) {
+        grid.innerHTML = '<p class="empty">Под этот фильтр пока пусто.</p>';
+        return;
+      }
+
+      grid.innerHTML = list.map(t => {
+        const isDone = done.includes(t.id);
+        return `
+          <article class="card ${isDone ? 'done' : ''}">
+            <div class="top">
+              <span class="emoji">${t.emoji}</span>
+              <span class="badge">${t.time} мин</span>
+            </div>
+            <h3>${t.title}</h3>
+            <p class="do">${t.do}</p>
+            <div class="need">Взять: ${t.need}</div>
+            <div class="actions">
+              <button data-done="${t.id}">${isDone ? 'Вернуть' : 'Готово ✓'}</button>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    document.getElementById('tabs').addEventListener('click', e => {
+      const btn = e.target.closest('[data-tab]');
+      if (!btn) return;
+      currentTab = btn.dataset.tab;
+      document.querySelectorAll('#tabs button').forEach(b =>
+        b.classList.toggle('active', b === btn));
+      render();});
+
+    document.getElementById('filters').addEventListener('click', e => {
+      const btn = e.target.closest('[data-filter]');
+      if (!btn) return;
+      currentFilter = btn.dataset.filter;
+      document.querySelectorAll('#filters button').forEach(b =>
+        b.classList.toggle('active', b === btn));
+      render();
+    });
+
+    // Фразы для похвалы
+    const praisePhrases = [
+      "Так держать! Ты сделал это без телефона.",
+      "Красавчик! Ещё один шаг к свободе от экрана!",
+      "Огонь! Продолжай в том же духе.",
+      "Супер! Твой мозг скажет тебе спасибо.",
+      "Мощно! Экранное время уменьшено.",
+      "Отлично! Ты в потоке.",
+      "Это было круто! Время без экрана пошло на пользу."
+    ];
+
+    grid.addEventListener('click', e => {
+      const btn = e.target.closest('[data-done]');
+      if (!btn) return;
+      const id = btn.dataset.done;
+      let done = getDone();
+      const isCurrentlyDone = done.includes(id);
+      
+      // Если задание уже было выполнено - просто отменяем без анимации
+      if (isCurrentlyDone) {
+        done = done.filter(x => x !== id);
+        setDone(done);
+        render();
+      } 
+      // Если задание только что выполнили - показываем конфетти и окно!
+      else {
+        done.push(id);
+        setDone(done);
+        render();
+        
+        // 1. Запускаем конфетти
+        confetti({
+          particleCount: 120,
+          spread: 80,
+          origin: { y: 0.6 },
+          colors: ['#a855f7', '#ec4899', '#3b82f6', '#ffffff']
+        });
+
+        // 2. Показываем окно с похвалой
+        const randomPhrase = praisePhrases[Math.floor(Math.random() * praisePhrases.length)];
+        document.getElementById('successText').textContent = randomPhrase;
+        const successModal = document.getElementById('successModal');
+        successModal.classList.add('open');
+
+        // 3. Автоматически закрываем окно через 3.5 секунды
+        setTimeout(() => {
+          successModal.classList.remove('open');
+        }, 3500);
+      }
+    });
+
+    // Обработчик закрытия окна успеха
+    document.getElementById('closeSuccess').addEventListener('click', () => {
+      document.getElementById('successModal').classList.remove('open');
+    });
+
+    function showTask(t) {
+      rouletteTask = t;
+      mEmoji.textContent = t.emoji;
+      mTime.textContent = t.time + ' мин';
+      mTitle.textContent = t.title;
+      mDo.textContent = t.do;
+      mNeed.textContent = 'Взять: ' + t.need;
+      modal.classList.add('open');
+    }
+
+    function rollRoulette() {
+      const list = filteredTasks();
+      if (!list.length) return;
+      const pick = list[Math.floor(Math.random() * list.length)];
+      showTask(pick);
+    }
+
+    document.getElementById('rouletteBtn').addEventListener('click', rollRoulette);
+    document.getElementById('mReroll').addEventListener('click', rollRoulette);
+    document.getElementById('mGo').addEventListener('click', () => {
+      modal.classList.remove('open');
+    });
+    modal.addEventListener('click', e => {
+      if (e.target === modal) modal.classList.remove('open');
+    });
+
+    // Первый запуск
+    render();
+  </script>
+</body>
+</html>
